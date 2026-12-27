@@ -62,7 +62,7 @@ const fs = require("fs");
     await check("8. Chặn tiêm field lạ (memberCount) vào phòng", hostDb.ref(room + "/memberCount").set(999), false);
     await check("9. Chặn gán activeGuestUid cho UID chưa gửi join_request", hostDb.ref(room + "/activeGuestUid").set("attacker_uid_04"), false);
 
-    const approveWithTransaction = async (uid) => {
+    const approveWithTransaction = async (candidateGuestUid) => {
       // Wait for the initial value event so the transaction updater has a
       // synchronized local value before competing transactions are started.
       const ref = hostDb.ref(room);
@@ -77,14 +77,31 @@ const fs = require("fs");
         };
         ref.on("value", onRoomValue, reject);
       });
-      return ref.transaction((data) => {
-        if (!data || data.closed || data.activeGuestUid !== "") {
+
+      const txPromise = ref.transaction((roomData) => {
+        console.log("[TX-DEBUG] target=" + candidateGuestUid +
+          ", currentRoom=" + JSON.stringify(roomData));
+
+        // null means the local transaction value is unavailable. Abort safely;
+        // never return null, because that would delete the room node.
+        if (roomData === null) {
           return undefined;
         }
-        // Return a fresh object rather than mutating the cached transaction
-        // input, which may be retried when another approval wins.
-        return Object.assign({}, data, { activeGuestUid: uid });
-      });
+
+        if (!roomData.closed && roomData.activeGuestUid === "") {
+          return Object.assign({}, roomData, {
+            activeGuestUid: candidateGuestUid
+          });
+        }
+        return undefined;
+      }, (error, committed, snapshot) => {
+        console.log("[TX-RESULT] target=" + candidateGuestUid +
+          ", error=" + (error ? error.message : "null") +
+          ", committed=" + committed +
+          ", val=" + JSON.stringify(snapshot ? snapshot.val() : null));
+      }, false);
+
+      return txPromise;
     };
     await check("10. Chặn transaction duyệt UID không có join_request",
       assertTransactionRejected(approveWithTransaction("attacker_uid_04")).then(async () => {
