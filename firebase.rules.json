@@ -4,24 +4,24 @@
       ".read": "auth != null",
       "$roomId": {
         ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('hostUid').val() === auth.uid) || (data.exists() && newData.exists() && data.child('hostUid').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('hostUid').val() === auth.uid && data.child('closed').val() === true && !root.child('join_requests').child($roomId).exists() && !root.child('room_members').child($roomId).exists() && !root.child('webrtc_signaling').child($roomId).exists()))",
-        ".validate": "!newData.exists() || newData.hasChildren(['hostUid', 'title', 'hostName', 'locked', 'closed', 'activeGuestUid', 'createdAt'])",
+        ".validate": "!newData.exists() || (newData.hasChildren(['hostUid', 'title', 'hostName', 'locked', 'closed', 'activeGuestUid', 'createdAt']) && (!data.exists() ? (newData.child('closed').val() === false && newData.child('locked').val() === false && newData.child('activeGuestUid').val() === '') : (newData.child('hostUid').val() === data.child('hostUid').val() && newData.child('hostName').val() === data.child('hostName').val() && newData.child('createdAt').val() === data.child('createdAt').val() && (data.child('closed').val() === false || newData.child('closed').val() === true) && (data.child('closed').val() === false || (newData.child('title').val() === data.child('title').val() && newData.child('locked').val() === data.child('locked').val() && newData.child('activeGuestUid').val() === data.child('activeGuestUid').val())) && (newData.child('activeGuestUid').val() === data.child('activeGuestUid').val() || (data.child('closed').val() === false && (data.child('activeGuestUid').val() === '' || !root.child('room_members').child($roomId).child(data.child('activeGuestUid').val()).exists()) && (newData.child('activeGuestUid').val() === '' || root.child('join_requests').child($roomId).child(newData.child('activeGuestUid').val()).exists()))))))",
         "hostUid": {
           ".validate": "newData.isString() && (!data.exists() ? newData.val() === auth.uid : newData.val() === data.val())"
         },
         "title": {
-          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && (!data.exists() || data.parent().child('closed').val() === false)"
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40 && (!data.exists() || root.child('rooms').child($roomId).child('closed').val() === false)"
         },
         "hostName": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24 && (!data.exists() || newData.val() === data.val())"
         },
         "locked": {
-          ".validate": "newData.isBoolean() && (!data.exists() ? newData.val() === false : data.parent().child('closed').val() === false)"
+          ".validate": "newData.isBoolean() && (!data.exists() ? newData.val() === false : root.child('rooms').child($roomId).child('closed').val() === false)"
         },
         "closed": {
           ".validate": "newData.isBoolean() && (!data.exists() ? newData.val() === false : (data.val() === false || newData.val() === true))"
         },
         "activeGuestUid": {
-          ".validate": "newData.isString() && (!data.exists() ? newData.val() === '' : (newData.val() === data.val() || (data.parent().child('closed').val() === false && (data.val() === '' || !root.child('room_members').child($roomId).child(data.val()).exists()) && (newData.val() === '' || root.child('join_requests').child($roomId).child(newData.val()).exists()))))"
+          ".validate": "newData.isString() && (!data.exists() ? newData.val() === '' : (newData.val() === data.val() || (root.child('rooms').child($roomId).child('closed').val() === false && (data.val() === '' || !root.child('room_members').child($roomId).child(data.val()).exists()) && (newData.val() === '' || root.child('join_requests').child($roomId).child(newData.val()).exists()))))"
         },
         "createdAt": {
           ".validate": "newData.isNumber() && (!data.exists() || newData.val() === data.val())"
@@ -31,7 +31,6 @@
         }
       }
     },
-
     "join_requests": {
       "$roomId": {
         ".read": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() === auth.uid",
@@ -52,7 +51,6 @@
         }
       }
     },
-
     "room_members": {
       "$roomId": {
         ".read": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() === auth.uid",
@@ -76,7 +74,6 @@
         }
       }
     },
-
     "webrtc_signaling": {
       "$roomId": {
         ".write": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() === auth.uid && root.child('rooms').child($roomId).child('closed').val() === true && !newData.exists()",
@@ -86,35 +83,63 @@
           "offer": {
             ".write": "auth != null && root.child('rooms').child($roomId).child('hostUid').val() === auth.uid && root.child('rooms').child($roomId).child('closed').val() === false && root.child('room_members').child($roomId).child($guestUid).exists()",
             ".validate": "!newData.exists() || newData.hasChildren(['type', 'sdp'])",
-            "type": { ".validate": "newData.val() === 'offer'" },
-            "sdp": { ".validate": "newData.isString() && newData.val().length >= 10 && newData.val().length <= 16384" },
-            "$other": { ".validate": false }
+            "type": {
+              ".validate": "newData.val() === 'offer'"
+            },
+            "sdp": {
+              ".validate": "newData.isString() && newData.val().length >= 10 && newData.val().length <= 16384"
+            },
+            "$other": {
+              ".validate": false
+            }
           },
           "answer": {
             ".write": "auth != null && auth.uid === $guestUid && root.child('rooms').child($roomId).child('closed').val() === false && root.child('room_members').child($roomId).child($guestUid).exists()",
             ".validate": "!newData.exists() || newData.hasChildren(['type', 'sdp'])",
-            "type": { ".validate": "newData.val() === 'answer'" },
-            "sdp": { ".validate": "newData.isString() && newData.val().length >= 10 && newData.val().length <= 16384" },
-            "$other": { ".validate": false }
+            "type": {
+              ".validate": "newData.val() === 'answer'"
+            },
+            "sdp": {
+              ".validate": "newData.isString() && newData.val().length >= 10 && newData.val().length <= 16384"
+            },
+            "$other": {
+              ".validate": false
+            }
           },
           "host_candidates": {
             "$candId": {
               ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($roomId).child('hostUid').val() === auth.uid && root.child('rooms').child($roomId).child('closed').val() === false && root.child('room_members').child($roomId).child($guestUid).exists()",
               ".validate": "$candId.matches(/^(?:[0-9]|[12][0-9])$/) && newData.hasChildren(['candidate', 'sdpMid', 'sdpMLineIndex'])",
-              "candidate": { ".validate": "newData.isString() && newData.val().length <= 1024" },
-              "sdpMid": { ".validate": "newData.isString() && newData.val().length <= 64" },
-              "sdpMLineIndex": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16" },
-              "$other": { ".validate": false }
+              "candidate": {
+                ".validate": "newData.isString() && newData.val().length <= 1024"
+              },
+              "sdpMid": {
+                ".validate": "newData.isString() && newData.val().length <= 64"
+              },
+              "sdpMLineIndex": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
           "guest_candidates": {
             "$candId": {
               ".write": "auth != null && !data.exists() && newData.exists() && auth.uid === $guestUid && root.child('rooms').child($roomId).child('closed').val() === false && root.child('room_members').child($roomId).child($guestUid).exists()",
               ".validate": "$candId.matches(/^(?:[0-9]|[12][0-9])$/) && newData.hasChildren(['candidate', 'sdpMid', 'sdpMLineIndex'])",
-              "candidate": { ".validate": "newData.isString() && newData.val().length <= 1024" },
-              "sdpMid": { ".validate": "newData.isString() && newData.val().length <= 64" },
-              "sdpMLineIndex": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16" },
-              "$other": { ".validate": false }
+              "candidate": {
+                ".validate": "newData.isString() && newData.val().length <= 1024"
+              },
+              "sdpMid": {
+                ".validate": "newData.isString() && newData.val().length <= 64"
+              },
+              "sdpMLineIndex": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16"
+              },
+              "$other": {
+                ".validate": false
+              }
             }
           },
           "$other": {
