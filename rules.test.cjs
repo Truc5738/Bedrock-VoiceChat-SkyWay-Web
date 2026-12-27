@@ -21,6 +21,21 @@ const fs = require("fs");
     console.log("[PASS #" + passedAssertions + "] " + label);
   };
 
+  const assertTransactionRejected = async (txPromise) => {
+    let rejected = false;
+    try {
+      const res = await txPromise;
+      if (!res.committed) {
+        rejected = true;
+      }
+    } catch (e) {
+      rejected = true;
+    }
+    if (!rejected) {
+      throw new Error("Expected transaction to be rejected or uncommitted, but it committed!");
+    }
+  };
+
   try {
     const hostDb = testEnv.authenticatedContext("host_uid_01").database();
     const guest1Db = testEnv.authenticatedContext("guest_uid_02").database();
@@ -54,7 +69,13 @@ const fs = require("fs");
       }
       return undefined;
     });
-    await check("10. Chặn transaction duyệt UID không có join_request", approveWithTransaction("attacker_uid_04"), false);
+    await check("10. Chặn transaction duyệt UID không có join_request",
+      assertTransactionRejected(approveWithTransaction("attacker_uid_04")).then(async () => {
+        const snap = await hostDb.ref(room + "/activeGuestUid").get();
+        if (snap.val() !== "") {
+          throw new Error("Expected activeGuestUid to remain empty, got " + snap.val());
+        }
+      }), true);
 
     await check("11. Khách 1 gửi join_request", guest1Db.ref("join_requests/" + roomId + "/guest_uid_02").set({ guestName: "Player02", createdAt: Date.now() }), true);
     await check("12. Khách 2 gửi join_request đồng thời", guest2Db.ref("join_requests/" + roomId + "/guest_uid_03").set({ guestName: "Player03", createdAt: Date.now() }), true);
