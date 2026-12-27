@@ -63,15 +63,27 @@ const fs = require("fs");
     await check("9. Chặn gán activeGuestUid cho UID chưa gửi join_request", hostDb.ref(room + "/activeGuestUid").set("attacker_uid_04"), false);
 
     const approveWithTransaction = async (uid) => {
-      // Warm the local RTDB cache first. Otherwise transaction() may call its
-      // updater with null and abort before the server can evaluate the Rules.
-      await hostDb.ref(room).get();
-      return hostDb.ref(room).transaction((data) => {
-        if (data && !data.closed && data.activeGuestUid === "") {
-          data.activeGuestUid = uid;
-          return data;
+      // Wait for the initial value event so the transaction updater has a
+      // synchronized local value before competing transactions are started.
+      const ref = hostDb.ref(room);
+      await new Promise((resolve, reject) => {
+        const onRoomValue = (snapshot) => {
+          ref.off("value", onRoomValue);
+          if (!snapshot.exists()) {
+            reject(new Error("Room disappeared before approval transaction"));
+          } else {
+            resolve(snapshot.val());
+          }
+        };
+        ref.on("value", onRoomValue, reject);
+      });
+      return ref.transaction((data) => {
+        if (!data || data.closed || data.activeGuestUid !== "") {
+          return undefined;
         }
-        return undefined;
+        // Return a fresh object rather than mutating the cached transaction
+        // input, which may be retried when another approval wins.
+        return Object.assign({}, data, { activeGuestUid: uid });
       });
     };
     await check("10. Chặn transaction duyệt UID không có join_request",
