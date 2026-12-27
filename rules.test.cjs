@@ -62,30 +62,24 @@ const fs = require("fs");
     await check("8. Chặn tiêm field lạ (memberCount) vào phòng", hostDb.ref(room + "/memberCount").set(999), false);
     await check("9. Chặn gán activeGuestUid cho UID chưa gửi join_request", hostDb.ref(room + "/activeGuestUid").set("attacker_uid_04"), false);
 
-    const approveWithTransaction = async (candidateGuestUid) => {
-      // Wait for the initial value event so the transaction updater has a
-      // synchronized local value before competing transactions are started.
-      const ref = hostDb.ref(room);
-      await new Promise((resolve, reject) => {
-        const onRoomValue = (snapshot) => {
-          ref.off("value", onRoomValue);
-          if (!snapshot.exists()) {
-            reject(new Error("Room disappeared before approval transaction"));
-          } else {
-            resolve(snapshot.val());
-          }
-        };
-        ref.on("value", onRoomValue, reject);
-      });
-
-      const txPromise = ref.transaction((roomData) => {
+    const approveWithTransaction = (candidateGuestUid) =>
+      hostDb.ref(room).transaction((roomData) => {
         console.log("[TX-DEBUG] target=" + candidateGuestUid +
           ", currentRoom=" + JSON.stringify(roomData));
 
-        // null means the local transaction value is unavailable. Abort safely;
-        // never return null, because that would delete the room node.
         if (roomData === null) {
-          return undefined;
+          // Initial SDK probe: return a temporary candidate so the server can
+          // compare hashes and send the current room value back for a retry.
+          // The placeholder must never overwrite the real room.
+          return {
+            hostUid: "host_uid_01",
+            title: "tmp",
+            hostName: "Player01",
+            locked: false,
+            closed: false,
+            activeGuestUid: candidateGuestUid,
+            createdAt
+          };
         }
 
         if (!roomData.closed && roomData.activeGuestUid === "") {
@@ -100,9 +94,6 @@ const fs = require("fs");
           ", committed=" + committed +
           ", val=" + JSON.stringify(snapshot ? snapshot.val() : null));
       }, false);
-
-      return txPromise;
-    };
     await check("10. Chặn transaction duyệt UID không có join_request",
       assertTransactionRejected(approveWithTransaction("attacker_uid_04")).then(async () => {
         const snap = await hostDb.ref(room + "/activeGuestUid").get();
