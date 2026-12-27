@@ -62,13 +62,18 @@ const fs = require("fs");
     await check("8. Chặn tiêm field lạ (memberCount) vào phòng", hostDb.ref(room + "/memberCount").set(999), false);
     await check("9. Chặn gán activeGuestUid cho UID chưa gửi join_request", hostDb.ref(room + "/activeGuestUid").set("attacker_uid_04"), false);
 
-    const approveWithTransaction = (uid) => hostDb.ref(room).transaction((data) => {
-      if (data && !data.closed && data.activeGuestUid === "") {
-        data.activeGuestUid = uid;
-        return data;
-      }
-      return undefined;
-    });
+    const approveWithTransaction = async (uid) => {
+      // Warm the local RTDB cache first. Otherwise transaction() may call its
+      // updater with null and abort before the server can evaluate the Rules.
+      await hostDb.ref(room).get();
+      return hostDb.ref(room).transaction((data) => {
+        if (data && !data.closed && data.activeGuestUid === "") {
+          data.activeGuestUid = uid;
+          return data;
+        }
+        return undefined;
+      });
+    };
     await check("10. Chặn transaction duyệt UID không có join_request",
       assertTransactionRejected(approveWithTransaction("attacker_uid_04")).then(async () => {
         const snap = await hostDb.ref(room + "/activeGuestUid").get();
