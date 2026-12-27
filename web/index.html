@@ -419,7 +419,7 @@
         log('info','Đã bật log debug của SkyWay SDK. Xem thêm Console nếu cần.');
         log('info', 'Xác thực SkyWay thành công');
         log('info', 'Đang tìm hoặc tạo phòng');
-        room=await sdk.SkyWayRoom.FindOrCreate(context,{name:roomName,type:'sfu'});
+        room=await sdk.SkyWayRoom.FindOrCreate(context,{name:roomName,type:'p2p'});
         log('info', 'Đã tìm/tạo phòng');
         me=await room.join({name:nickInput.value.trim().slice(0,32) || undefined});
         log('info', 'Đã tham gia phòng', 'memberId=' + me.id);
@@ -427,7 +427,7 @@
         log('info', 'Đang yêu cầu quyền microphone');
         localAudio=await sdk.SkyWayStreamFactory.createMicrophoneAudioStream({stopTrackWhenDisabled:false});
         log('info', 'Đã lấy được microphone');
-        audioPublication=await me.publish(localAudio);
+        audioPublication=await me.publish(localAudio,{type:'p2p'});
         log('info', 'Đã publish audio');
         await audioPublication.disable(); muted=true;
         room.publications.forEach(subscribePublication);

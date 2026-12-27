@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node log-api/server.js"
+    "start": "node log-api/server.js",
+    "test:rules": "firebase emulators:exec --only database --project voice-bedrock-test \"node rules.test.cjs\""
   },
-  "engines": {
-    "node": ">=20"
-  },
-  "dependencies": {
-    "@skyway-sdk/token": "^2.1.5"
+  "engines": { "node": ">=20" },
+  "dependencies": { "@skyway-sdk/token": "^2.1.5" },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
+    "firebase": "^11.1.0",
+    "firebase-tools": "^13.29.0"
   }
 }
