@@ -109,7 +109,7 @@
           "host_candidates": {
             "$candId": {
               ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($roomId).child('hostUid').val() === auth.uid && root.child('rooms').child($roomId).child('closed').val() === false && root.child('room_members').child($roomId).child($guestUid).exists()",
-              ".validate": "$candId.matches(/^(?:[0-9]|[12][0-9])$/) && newData.hasChildren(['candidate', 'sdpMid', 'sdpMLineIndex'])",
+              ".validate": "$candId.matches(/^([0-9]|[12][0-9])$/) && newData.hasChildren(['candidate', 'sdpMid', 'sdpMLineIndex'])",
               "candidate": {
                 ".validate": "newData.isString() && newData.val().length <= 1024"
               },
@@ -127,7 +127,7 @@
           "guest_candidates": {
             "$candId": {
               ".write": "auth != null && !data.exists() && newData.exists() && auth.uid === $guestUid && root.child('rooms').child($roomId).child('closed').val() === false && root.child('room_members').child($roomId).child($guestUid).exists()",
-              ".validate": "$candId.matches(/^(?:[0-9]|[12][0-9])$/) && newData.hasChildren(['candidate', 'sdpMid', 'sdpMLineIndex'])",
+              ".validate": "$candId.matches(/^([0-9]|[12][0-9])$/) && newData.hasChildren(['candidate', 'sdpMid', 'sdpMLineIndex'])",
               "candidate": {
                 ".validate": "newData.isString() && newData.val().length <= 1024"
               },
